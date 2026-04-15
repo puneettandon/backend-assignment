@@ -31,3 +31,15 @@ build/
 
 ### VS Code ###
 .vscode/
+
+
+target/
+*.log
+*.class
+*.jar
+*.war
+*.iml
+.idea/
+.vscode/
+node_modules/
+.DS_Store
