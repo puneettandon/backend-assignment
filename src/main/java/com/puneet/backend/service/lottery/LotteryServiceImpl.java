@@ -12,14 +12,15 @@ import com.puneet.backend.repository.UserRepository;
 import com.puneet.backend.repository.WinnerHistoryRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class LotteryServiceImpl implements  LotteryService{
@@ -58,10 +59,9 @@ public class LotteryServiceImpl implements  LotteryService{
             return;
         }
 
-        List<User> users = fetchCandidates(lotteryId);
-        // Collections.shuffle(users);
+        List<User> users = fetchCandidatesV2(lotteryId);
 
-        ExecutorService executor = Executors.newFixedThreadPool(5);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
 
         for (User user : users) {
 
@@ -92,31 +92,52 @@ public class LotteryServiceImpl implements  LotteryService{
         return false;
     }
 
-    public List<User> fetchCandidates(Long lotteryId) {
+   /* public List<User> fetchCandidatesV1(Long lotteryId) {
         return userRepo.findTop50ByLotteryIdAndStatus(
                 lotteryId, UserStatus.REGISTERED);
-    }
+    }*/
 
-    /*
-    public List<User> fetchCandidates(Long lotteryId) {
+
+    public List<User> fetchCandidatesV2(Long lotteryId) {
         Object[] result = userRepo.findMinMaxUserId(lotteryId);
-        if (result == null || result[0] == null || result[1] == null) {
+        if (result == null || result.length == 0) {
             return List.of();
         }
 
-        Long min = (Long) result[0];
-        Long max = (Long) result[1];
-        long randomId = min + (long) (Math.random() * (max - min));
+        Object[] minMaxValues = result;
+        if (result.length == 1 && result[0] instanceof Object[] nestedValues) {
+            minMaxValues = nestedValues;
+        }
+
+        if (minMaxValues.length < 2 || minMaxValues[0] == null || minMaxValues[1] == null) {
+            return List.of();
+        }
+
+        long min = ((Number) minMaxValues[0]).longValue();
+        long max = ((Number) minMaxValues[0]).longValue();
+        long randomId = min;
+
+        if (max > min) {
+            randomId = min + new Random().nextLong((max - min) + 1);
+        }
 
         List<User> users = userRepo.findRandomUsers(
                 lotteryId,
                 randomId,
-                PageRequest.of(0, 50)
+                PageRequest.of(0, 4)
         );
+
+        if (users.isEmpty() && randomId > min) {
+            return userRepo.findRandomUsers(
+                    lotteryId,
+                    min,
+                    PageRequest.of(0, 4)
+            );
+        }
+
         return users;
 
     }
-     */
 
     public void simulatePayment(Attempt attempt) {
 
